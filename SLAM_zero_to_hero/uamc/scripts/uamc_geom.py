@@ -1,4 +1,4 @@
-"""UAMC rig geometry and LiDAR message parsing shared by color_mapper.py and export_keyframes.py.
+"""UAMC rig geometry and LiDAR message parsing used by color_mapper.py.
 
 Frames: I = Mid-360 IMU (the frame FAST-LIVO2's Mid-360 LIO poses are in), A = Avia LiDAR,
 M = Mid-360 LiDAR, C = Oak-D RGB camera.
