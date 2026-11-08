@@ -104,6 +104,7 @@ inline void initGpu() {
     if (status != cudaSuccess || count == 0) {
         std::cerr << "Error: no CUDA device (" << cudaGetErrorString(status) << ")." << std::endl;
         std::cerr << "Run the container with --gpus all (see the README)." << std::endl;
+        std::cerr << "Podman 3.x ignores --gpus all without a warning: see the README's Podman section." << std::endl;
         std::exit(EXIT_FAILURE);
     }
     cudaDeviceProp prop{};

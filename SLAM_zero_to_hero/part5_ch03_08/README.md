@@ -66,7 +66,8 @@ from [`third_party/vilib`](third_party/vilib) for the GPU given by `CUDA_ARCH`.
 - **An NVIDIA GPU** and a driver for CUDA 12.8 or newer (R570+). The image is built for
   `sm_120` (RTX 50xx); for another card pass its compute capability, e.g.
   `--build-arg CUDA_ARCH=86` for an RTX 30xx or `89` for an RTX 40xx.
-- **Docker with the NVIDIA Container Toolkit**, so that `--gpus all` works.
+- **Docker with the NVIDIA Container Toolkit**, so that `--gpus all` works. Podman needs other
+  flags, see [Podman](#podman).
 - **EuRoC `MH_01_easy` in ASL format** (`mav0/cam0/data/*.png`, 2.6 GB). The repository's
   downloader puts it where the commands below expect it:
 
@@ -133,6 +134,10 @@ docker run --rm -it --gpus all --network=host -v ~/data/euroc_mav/MH_01_easy:/da
     slam_zero_to_hero:part5_ch03_08
 # then open http://localhost:9090/?url=rerun+http://localhost:9877/proxy
 ```
+
+> **Podman 3.x accepts `--gpus all` but ignores it, without a warning.** The container then sees
+> no GPU and every program stops with `Error: no CUDA device`. [Podman](#podman) lists the flags
+> to use instead.
 
 The benchmarks of sections 1 to 3 are run by name:
 
@@ -445,10 +450,31 @@ docker run --rm --gpus all -v ~/data/euroc_mav/MH_01_easy:/data/MH_01_easy:ro -v
 
 Any folder of equally sized grayscale PNGs works, sorted by file name.
 
-**Podman.** `--gpus all` is Docker's flag. Podman 4.x and newer pass the GPU with
-`--device nvidia.com/gpu=all` (CDI). The rootless Podman 3.4 on the machine above has no CDI
-support, so the outputs were recorded with the NVIDIA OCI hook instead:
-`--hooks-dir=<folder with oci-nvidia-hook.json> -e NVIDIA_VISIBLE_DEVICES=all -e NVIDIA_DRIVER_CAPABILITIES=compute,utility`.
+### Podman
+
+`--gpus all` is Docker's flag. Podman 3.x accepts it but ignores it, without a warning, so the
+container gets no GPU and every program stops with:
+
+```
+Error: no CUDA device (CUDA driver version is insufficient for CUDA runtime version).
+```
+
+The driver is not too old: the container has no driver libraries at all. Podman 4.x and newer
+pass the GPU with `--device nvidia.com/gpu=all` (CDI). The rootless Podman 3.4 on the machine
+above has no CDI support, so the outputs were recorded with the NVIDIA OCI hook in place of
+`--gpus all`:
+
+```bash
+docker run --rm -it --network=host --hooks-dir=<folder with oci-nvidia-hook.json> \
+    -e NVIDIA_VISIBLE_DEVICES=all -e NVIDIA_DRIVER_CAPABILITIES=compute,utility \
+    -v ~/data/euroc_mav/MH_01_easy:/data/MH_01_easy:ro slam_zero_to_hero:part5_ch03_08
+```
+
+`oci-nvidia-hook.json` runs `/usr/bin/nvidia-container-runtime-hook prestart` at the `prestart`
+stage. Rootless, the hook also needs `no-cgroups = true` under `[nvidia-container-cli]` in
+`~/.config/nvidia-container-runtime/config.toml` (a copy of the one in `/etc`), and
+`XDG_CONFIG_HOME=$HOME/.config` in the hook's `env`: the hook does not inherit your environment,
+and without it that config is ignored.
 
 ---
 
