@@ -1,10 +1,15 @@
 ARG BASE_IMAGE=docker.io/ros:noetic
 FROM ${BASE_IMAGE}
 ARG DEBIAN_FRONTEND=noninteractive
+# Same pins as ../../fast_lio2/Dockerfile. patch_profiler.sh matches FAST_LIO
+# 7cc4175, and that commit records ikd-Tree e2e3f4e.
+ARG LIVOX_SDK_COMMIT=9306596a2bf15c1343bc023b497465ed0a32909d
+ARG LIVOX_ROS_DRIVER_COMMIT=3d240d5
+ARG FAST_LIO_COMMIT=7cc4175
 
 RUN apt-get update -y && apt-get upgrade -y && \
     apt-get install -y \
-    build-essential cmake git wget \
+    build-essential cmake git wget python3 \
     libeigen3-dev libpcl-dev libusb-1.0-0-dev \
     ros-noetic-pcl-ros ros-noetic-eigen-conversions && \
     apt-get clean
@@ -13,14 +18,28 @@ COPY common/install_easy_profiler.sh /tmp/install_easy_profiler.sh
 RUN bash /tmp/install_easy_profiler.sh && rm /tmp/install_easy_profiler.sh
 
 RUN git clone https://github.com/Livox-SDK/Livox-SDK.git && \
-    cd Livox-SDK && mkdir -p build && cd build && \
+    cd Livox-SDK && git checkout ${LIVOX_SDK_COMMIT} && \
+    mkdir -p build && cd build && \
     cmake .. && make -j$(nproc) && make install && \
     cd / && rm -rf Livox-SDK
 
+# FAST-LIO is not vendored in this repo. include/ikd-Tree is a submodule, so
+# a plain clone leaves it empty and CMake fails on include/ikd-Tree/ikd_Tree.cpp.
 RUN mkdir -p /catkin_ws/src && cd /catkin_ws/src && \
-    git clone https://github.com/Livox-SDK/livox_ros_driver.git
+    git clone https://github.com/Livox-SDK/livox_ros_driver.git && \
+    git -C livox_ros_driver checkout ${LIVOX_ROS_DRIVER_COMMIT} && \
+    git clone https://github.com/hku-mars/FAST_LIO.git && \
+    git -C FAST_LIO checkout ${FAST_LIO_COMMIT} && \
+    git -C FAST_LIO submodule update --init --recursive && \
+    test -f FAST_LIO/include/ikd-Tree/ikd_Tree.cpp
 
-COPY fast_lio2/src /catkin_ws/src/FAST_LIO
+COPY fast_lio2/patch_profiler.sh /tmp/patch_profiler.sh
+RUN chmod +x /tmp/patch_profiler.sh && \
+    bash /tmp/patch_profiler.sh /catkin_ws/src/FAST_LIO && \
+    rm /tmp/patch_profiler.sh
+
+COPY fast_lio2/hilti_hesai.yaml /catkin_ws/src/FAST_LIO/config/hilti.yaml
+COPY fast_lio2/mapping_hilti.launch /catkin_ws/src/FAST_LIO/launch/mapping_hilti.launch
 
 WORKDIR /catkin_ws
 RUN . /opt/ros/noetic/setup.sh && \

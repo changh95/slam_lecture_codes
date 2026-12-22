@@ -21,9 +21,11 @@ profiling/
 │   ├── README.md
 │   └── patches/               # Instrumented source files
 ├── fast_lio2/
-│   ├── Dockerfile.profiler    # FAST-LIO2 with easy_profiler instrumentation
-│   ├── README.md
-│   └── patches/               # Instrumented source files
+│   ├── Dockerfile.profiler    # clones FAST-LIO + ikd-Tree, then applies the patch
+│   ├── patch_profiler.sh      # easy_profiler insertions for commit 7cc4175
+│   ├── hilti_hesai.yaml       # Hilti Hesai PandarXT-32 config (installed as hilti.yaml)
+│   ├── mapping_hilti.launch
+│   └── README.md
 └── glim/
     ├── Dockerfile.profiler    # GLIM with easy_profiler instrumentation
     ├── README.md
